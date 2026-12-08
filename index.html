@@ -23,6 +23,7 @@
   <script type="module">
     import { BrowserProvider } from "https://cdn.jsdelivr.net/npm/ethers@6.17.0/+esm";
 
+    // TODO: Replace with your actual deployed Cloudflare Worker URL
     const WORKER_URL = "https://workers.dev";
     const connectBtn = document.getElementById("connect-btn");
     const statusEl = document.getElementById("status");
@@ -44,6 +45,7 @@
         // 1. Get single-use nonce
         statusEl.textContent = "Requesting challenge...";
         const nonceRes = await fetch(`${WORKER_URL}/auth/nonce?address=${address}`);
+        if (!nonceRes.ok) throw new Error("Failed to get login challenge.");
         const { nonce } = await nonceRes.json();
 
         // 2. Sign login message
@@ -72,7 +74,9 @@
 
       } catch (err) {
         console.error(err);
-        statusEl.textContent = err.message;
+        statusEl.textContent = err.code === "ACTION_REJECTED"
+          ? "Wallet connection cancelled. Click Connect MetaMask to try again."
+          : err.message;
         connectBtn.disabled = false;
       }
     });
