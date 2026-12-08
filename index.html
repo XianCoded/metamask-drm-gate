@@ -11,7 +11,6 @@
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     #status { margin-top: 1rem; font-size: 0.9rem; color: #a0a0b5; }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/ethers@6.17.0/lib.commonjs/index.min.js"></script>
 </head>
 <body>
   <div id="gate">
@@ -21,7 +20,9 @@
     <div id="status"></div>
   </div>
 
-  <script>
+  <script type="module">
+    import { BrowserProvider } from "https://cdn.jsdelivr.net/npm/ethers@6.17.0/+esm";
+
     const WORKER_URL = "https://workers.dev";
     const connectBtn = document.getElementById("connect-btn");
     const statusEl = document.getElementById("status");
@@ -36,7 +37,7 @@
         connectBtn.disabled = true;
         statusEl.textContent = "Connecting wallet...";
 
-        const provider = new ethers.BrowserProvider(window.ethereum);
+        const provider = new BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
         const address = await signer.getAddress();
 
@@ -78,4 +79,3 @@
   </script>
 </body>
 </html>
-
