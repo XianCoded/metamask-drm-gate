@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protected Three.js Game</title>
+  <style>
+    body { margin: 0; background: #0d0d12; color: #fff; font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    #gate { text-align: center; background: #181822; padding: 2.5rem; border-radius: 12px; border: 1px solid #2e2e3e; max-width: 400px; }
+    button { background: #f6851b; color: #fff; border: none; padding: 12px 24px; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; margin-top: 1rem; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin-top: 1rem; font-size: 0.9rem; color: #a0a0b5; }
+  </style>
+  <script src="https://cloudflare.com"></script>
+</head>
+<body>
+  <div id="gate">
+    <h2>Game License Required</h2>
+    <p>Connect MetaMask to verify your pass and launch the game.</p>
+    <button id="connect-btn">Connect MetaMask</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const WORKER_URL = "https://workers.dev";
+    const connectBtn = document.getElementById("connect-btn");
+    const statusEl = document.getElementById("status");
+
+    connectBtn.addEventListener("click", async () => {
+      if (!window.ethereum) {
+        statusEl.textContent = "MetaMask not detected.";
+        return;
+      }
+
+      try {
+        connectBtn.disabled = true;
+        statusEl.textContent = "Connecting wallet...";
+
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const signer = await provider.getSigner();
+        const address = await signer.getAddress();
+
+        // 1. Get single-use nonce
+        statusEl.textContent = "Requesting challenge...";
+        const nonceRes = await fetch(`${WORKER_URL}/auth/nonce?address=${address}`);
+        const { nonce } = await nonceRes.json();
+
+        // 2. Sign login message
+        statusEl.textContent = "Please sign in MetaMask...";
+        const message = `Launch Three.js Game\nWallet: ${address}\nNonce: ${nonce}`;
+        const signature = await signer.signMessage(message);
+
+        // 3. Verify signature & NFT ownership -> receive raw game.html
+        statusEl.textContent = "Verifying on-chain license & loading game...";
+        const gameRes = await fetch(`${WORKER_URL}/launch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address, signature, nonce })
+        });
+
+        if (!gameRes.ok) {
+          const errData = await gameRes.json();
+          throw new Error(errData.error || "License verification failed.");
+        }
+
+        // 4. Replace the entire gate page with your full Three.js index.html
+        const fullGameHTML = await gameRes.text();
+        document.open();
+        document.write(fullGameHTML);
+        document.close();
+
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = err.message;
+        connectBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+
